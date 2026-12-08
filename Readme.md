@@ -2,6 +2,12 @@
 
 A distributed real-time collaborative editing platform built using Spring Boot, WebSockets, Redis, Kafka, PostgreSQL, Prometheus, and Grafana.
 
+## Architecture walkthrough
+
+![Sync Engine architecture walkthrough (animated)](docs/media/sync-engine.gif)
+
+*58 seconds: how consistent hashing picks a document's owner, how one edit reaches every client, how OT resolves concurrent edits, and how a document is recovered. [Watch the MP4 in higher quality](docs/media/sync-engine.mp4).*
+
 The system enables multiple users to collaboratively edit documents in real time while maintaining consistency through Operational Transformation (OT), distributed synchronization, event sourcing, and snapshot-based recovery.
 
 ---
