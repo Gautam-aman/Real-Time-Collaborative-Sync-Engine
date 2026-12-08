@@ -10,4 +10,6 @@ public interface DocumentEventRepository  extends JpaRepository<DocumentEventEnt
 
 
 	List<DocumentEventEntity> findByDocumentIdAndVersionGreaterThanOrderByVersionAsc(String documentId, long version);
+
+	boolean existsByDocumentIdAndVersion(String documentId, Long version);
 }

@@ -42,6 +42,10 @@ public class KafkaConfig {
 				JsonSerializer.class
 		);
 
+		// Wait for all in-sync replicas and let the producer retry without duplicates.
+		config.put(ProducerConfig.ACKS_CONFIG, "all");
+		config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+
 		return new DefaultKafkaProducerFactory<>(config);
 	}
 

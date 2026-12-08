@@ -1,5 +1,6 @@
 package com.cfs.backend.service;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -92,7 +93,18 @@ public class DocumentService {
 			}
 
 			if (message.getVersion() < document.getVersion()) {
-				for(AppliedOperation it : document.getHistory()){
+				List<AppliedOperation> history = document.getHistory();
+				long oldestRetained = history.isEmpty()
+						? document.getVersion() + 1
+						: history.get(0).getVersion();
+				if (oldestRetained > message.getVersion() + 1) {
+					// Operations the client has not seen were trimmed from history,
+					// so the transform would be incomplete. The client must reload.
+					throw new IllegalArgumentException(
+							"Client version is too old to transform; reload the document"
+					);
+				}
+				for(AppliedOperation it : history){
 					if (it.getVersion() > message.getVersion()) {
 						operationTransformService.transform(message,it);
 					}

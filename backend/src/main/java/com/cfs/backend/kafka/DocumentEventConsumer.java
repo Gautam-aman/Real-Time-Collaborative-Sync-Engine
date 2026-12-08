@@ -5,6 +5,7 @@ import com.cfs.backend.dto.DocumentEventEntity;
 import com.cfs.backend.repository.DocumentEventRepository;
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
@@ -16,9 +17,14 @@ public class DocumentEventConsumer {
 
 	@KafkaListener(topics = "document-events" ,groupId = "sync-engine")
 	public void consume(DocumentEditEvent event) {
-		System.out.println("EVENT => " + event);
+		// Kafka delivers at least once. A redelivered event must not be stored
+		// twice, or recovery would replay the same operation twice.
+		if (documentEventRepository.existsByDocumentIdAndVersion(event.getDocumentId(), event.getVersion())) {
+			return;
+		}
 
-		documentEventRepository.save(
+		try {
+			documentEventRepository.save(
 				DocumentEventEntity.builder()
 						.documentId(event.getDocumentId()).userId(event.getUserId())
 						.operation(event.getOperation() != null ? event.getOperation().name() : null)
@@ -27,7 +33,10 @@ public class DocumentEventConsumer {
 						.version(event.getVersion())
 						.timestamp(event.getTimestamp())
 						.build()
-		);
+			);
+		} catch (DataIntegrityViolationException duplicate) {
+			// A concurrent redelivery stored it first; the unique key kept one copy.
+		}
 
 	}
 
