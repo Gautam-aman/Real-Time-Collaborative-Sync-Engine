@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cfs.backend.Metrics.MetricsService;
+import com.cfs.backend.dto.AppliedOperation;
 import com.cfs.backend.cluster.ClusterNode;
 import com.cfs.backend.cluster.ConsistentHashRing;
 import com.cfs.backend.model.Document;
@@ -75,10 +76,9 @@ class DocumentServiceTest {
 	@Test
 	void shouldRejectInsertWithNegativePosition() {
 
+		// Validation rejects the message before the document is loaded,
+		// so no recovery stub is needed (an unused stub fails under strict Mockito).
 		Document document = new Document("doc-1");
-
-		when(recoveryService.recover("doc-1"))
-				.thenReturn(document);
 
 		OperationMessage message = OperationMessage.builder()
 				.documentId("doc-1")
@@ -172,5 +172,39 @@ class DocumentServiceTest {
 		assertThat(document.getVersion()).isEqualTo(3);
 
 		verify(recoveryService).recover("doc-1");
+	}
+
+	@Test
+	void shouldRejectClientOlderThanRetainedHistory() {
+		// Server is at version 5 but only the operation that produced version 5
+		// is still in history; versions 3 and 4 were trimmed.
+		Document document = new Document("doc-1");
+		document.getContent().append("HELLO");
+		document.setVersion(5);
+		document.getHistory().add(AppliedOperation.builder()
+				.version(5)
+				.operation(OperationType.INSERT)
+				.position(4)
+				.value("O")
+				.userId("user-2")
+				.build());
+
+		when(recoveryService.recover("doc-1")).thenReturn(document);
+
+		OperationMessage message = OperationMessage.builder()
+				.documentId("doc-1")
+				.userId("user-1")
+				.operation(OperationType.INSERT)
+				.position(0)
+				.value("X")
+				.version(2)
+				.build();
+
+		assertThatThrownBy(() -> documentService.processOperation(message))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("too old");
+
+		assertThat(document.getContent().toString()).isEqualTo("HELLO");
+		assertThat(document.getVersion()).isEqualTo(5);
 	}
 }

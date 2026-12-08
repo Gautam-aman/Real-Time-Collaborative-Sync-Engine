@@ -24,7 +24,7 @@ Status:
 - WebSocket broadcast operational
 - No connection failures observed
 
-## 100 Concurrent Users
+## 500 Concurrent Users
 
 Messages Sent: 12,000
 Messages Received: 910,000
